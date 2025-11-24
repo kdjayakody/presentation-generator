@@ -1,0 +1,5 @@
+{
+  "name": "GenPrez",
+  "description": "An AI-powered presentation generator that creates structured slides and exports to PowerPoint.",
+  "requestFramePermissions": []
+}
