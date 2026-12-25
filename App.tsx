@@ -1,9 +1,11 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { generatePresentationContent } from './services/geminiService';
 import { exportToPowerPoint } from './services/pptService';
+import { clearApiKey, getEnvApiKey, getStoredApiKey, hasApiKey, saveApiKey } from './services/apiKey';
 import { Slide, AppState } from './types';
 import { SlidePreview } from './components/SlidePreview';
 import { LoadingScreen } from './components/LoadingScreen';
+import { ApiKeyPanel } from './components/ApiKeyPanel';
 import { Presentation, Download, ArrowRight, Layout, AlertCircle, RefreshCw } from 'lucide-react';
 
 const SUGGESTIONS = [
@@ -13,15 +15,44 @@ const SUGGESTIONS = [
   "History of Space Exploration"
 ];
 
+const errorMessage = (err: unknown): string => {
+  if (err instanceof Error && err.message.trim()) {
+    return err.message;
+  }
+  return "Failed to generate presentation. Please try again.";
+};
+
 const App: React.FC = () => {
   const [appState, setAppState] = useState<AppState>(AppState.INPUT);
   const [topic, setTopic] = useState('');
   const [slides, setSlides] = useState<Slide[]>([]);
   const [currentSlideIndex, setCurrentSlideIndex] = useState(0);
   const [error, setError] = useState<string | null>(null);
+  const [storedApiKey, setStoredApiKey] = useState(() => getStoredApiKey());
+  const envKeyAvailable = Boolean(getEnvApiKey());
+
+  const handleSaveApiKey = (apiKey: string) => {
+    saveApiKey(apiKey);
+    setStoredApiKey(getStoredApiKey());
+    setError(null);
+    if (appState === AppState.ERROR) {
+      setAppState(AppState.INPUT);
+    }
+  };
+
+  const handleClearApiKey = () => {
+    clearApiKey();
+    setStoredApiKey('');
+  };
 
   const handleGenerate = async (selectedTopic: string = topic) => {
     if (!selectedTopic.trim()) return;
+
+    if (!hasApiKey()) {
+      setError("Add a Gemini API key before generating a presentation.");
+      setAppState(AppState.ERROR);
+      return;
+    }
     
     setTopic(selectedTopic);
     setAppState(AppState.GENERATING);
@@ -33,7 +64,7 @@ const App: React.FC = () => {
       setCurrentSlideIndex(0);
       setAppState(AppState.EDITOR);
     } catch (err) {
-      setError("Failed to generate presentation. Please try again.");
+      setError(errorMessage(err));
       setAppState(AppState.ERROR);
     }
   };
@@ -56,7 +87,7 @@ const App: React.FC = () => {
   // --------------------------------------------------------------------------
   if (appState === AppState.INPUT || appState === AppState.ERROR) {
     return (
-      <div className="min-h-screen bg-slate-50 flex flex-col items-center justify-center p-6 relative overflow-hidden">
+      <div className="min-h-screen bg-slate-50 flex flex-col items-center justify-center p-6 pb-16 relative overflow-x-hidden overflow-y-auto">
         
         {/* Decorative Background Elements */}
         <div className="absolute top-0 left-0 w-full h-full overflow-hidden pointer-events-none">
@@ -78,11 +109,18 @@ const App: React.FC = () => {
             </p>
           </div>
 
-          <div className="bg-white p-2 rounded-2xl shadow-xl border border-slate-100 flex items-center mb-8 transform transition hover:scale-[1.01]">
+          <ApiKeyPanel
+            storedKey={storedApiKey}
+            envKeyAvailable={envKeyAvailable}
+            onSave={handleSaveApiKey}
+            onClear={handleClearApiKey}
+          />
+
+          <div className="bg-white p-2 rounded-2xl shadow-xl border border-slate-100 flex flex-col sm:flex-row sm:items-center gap-2 mb-8 transform transition hover:scale-[1.01]">
             <input 
               type="text" 
-              placeholder="What do you want to present about?"
-              className="flex-1 p-4 text-lg bg-transparent border-none outline-none text-slate-800 placeholder:text-slate-400"
+              placeholder="Enter a presentation topic"
+              className="flex-1 min-w-0 p-4 text-base sm:text-lg bg-transparent border-none outline-none text-slate-800 placeholder:text-slate-400"
               value={topic}
               onChange={(e) => setTopic(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && handleGenerate()}
@@ -90,13 +128,13 @@ const App: React.FC = () => {
             <button 
               onClick={() => handleGenerate()}
               disabled={!topic.trim()}
-              className="bg-indigo-600 text-white p-4 rounded-xl font-semibold hover:bg-indigo-700 transition disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
+              className="bg-indigo-600 text-white p-4 rounded-xl font-semibold hover:bg-indigo-700 transition disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 shrink-0"
             >
               Generate <ArrowRight className="w-5 h-5" />
             </button>
           </div>
 
-          {appState === AppState.ERROR && (
+          {appState === AppState.ERROR && error && (
              <div className="mb-6 bg-red-50 text-red-700 p-4 rounded-lg flex items-center gap-3 border border-red-200">
                <AlertCircle className="w-5 h-5" />
                {error}
