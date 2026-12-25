@@ -1,11 +1,18 @@
 import { GoogleGenAI, Type } from "@google/genai";
 import { Slide } from "../types";
+import { getApiKey } from "./apiKey";
 
-// Initialize Gemini Client
-const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
+const createClient = (): GoogleGenAI => {
+  const apiKey = getApiKey();
+  if (!apiKey) {
+    throw new Error("Add a Gemini API key before generating a presentation.");
+  }
+  return new GoogleGenAI({ apiKey });
+};
 
 export const generatePresentationContent = async (topic: string): Promise<Slide[]> => {
   try {
+    const ai = createClient();
     const response = await ai.models.generateContent({
       model: "gemini-2.5-flash",
       contents: `Create a professional presentation about: ${topic}. 

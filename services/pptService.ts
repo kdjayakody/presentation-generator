@@ -58,7 +58,7 @@ export const exportToPowerPoint = async (topic: string, slides: Slide[]) => {
       h: 4.0,
       fontSize: 16,
       color: '334155',
-      bullet: { type: 'number', color: '4F46E5' }, // Standardize to bullet points
+      bullet: { type: 'bullet' },
       paraSpaceAfter: 12
     });
 
